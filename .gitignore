@@ -9,3 +9,7 @@ google-services.json
 reference/
 # ESV text: Crossway limits how many verses may be stored
 public/data/esv.json
+# Helper service: local state and secrets
+.wrangler/
+.dev.vars*
+*firebase-adminsdk*.json

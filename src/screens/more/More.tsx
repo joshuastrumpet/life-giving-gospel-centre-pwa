@@ -2,10 +2,12 @@ import { useState } from 'preact/hooks';
 import { Icon, type IconName } from '../../app/icons';
 import type { Settings } from '../../app/settings';
 import { BLOG_URL, WHATSAPP_CHANNEL_URL, WHATSAPP_URL, YOUTUBE_URL } from '../../data/church';
+import { pushOffered, pushState } from '../../push/push';
 import { InstallDialog } from '../../pwa/InstallGuide';
 import { isInstalled } from '../../pwa/install';
 import { AboutDialog } from './AboutDialog';
 import { ContactDialog } from './ContactDialog';
+import { NotificationsDialog } from './NotificationsDialog';
 import { TextSizeDialog, ThemeDialog } from './PreferenceDialogs';
 import { TimingsDialog } from './TimingsDialog';
 import './more.css';
@@ -18,9 +20,15 @@ const THEME_TEXT = {
 };
 const SIZE_TEXT = { small: 'Small text (0.875x)', default: 'Default text (1.0x)', large: 'Large text (1.15x)' };
 
-type Popup = 'about' | 'timings' | 'contact' | 'theme' | 'size' | 'install';
+type Popup = 'about' | 'timings' | 'contact' | 'theme' | 'size' | 'install' | 'notifications';
 
-export function More({ settings, onSettings }: { settings: Settings; onSettings: (s: Settings) => void }) {
+interface Props {
+  settings: Settings;
+  onSettings: (s: Settings) => void;
+  onAdmin: () => void;
+}
+
+export function More({ settings, onSettings, onAdmin }: Props) {
   const [popup, setPopup] = useState<Popup | null>(null);
   const onClosed = () => setPopup(null);
 
@@ -43,18 +51,27 @@ export function More({ settings, onSettings }: { settings: Settings; onSettings:
       <div class="more__card">
         <Row icon="palette" title="Appearance" text={THEME_TEXT[settings.theme]} onClick={() => setPopup('theme')} />
         <Row icon="textSize" title="Text size" text={SIZE_TEXT[settings.textSize]} onClick={() => setPopup('size')} />
+        {pushOffered() && (
+          <Row
+            icon="bell"
+            title="Notifications"
+            text={pushState() === 'on' ? 'On' : 'Off • Tap to turn on'}
+            onClick={() => setPopup('notifications')}
+          />
+        )}
         {!isInstalled() && (
           <Row icon="install" title="Install this app" text="Add it to your Home Screen" onClick={() => setPopup('install')} />
         )}
       </div>
 
-      {popup === 'about' && <AboutDialog onClosed={onClosed} />}
+      {popup === 'about' && <AboutDialog onClosed={onClosed} onAdmin={onAdmin} />}
       {popup === 'timings' && <TimingsDialog onClosed={onClosed} />}
       {popup === 'contact' && <ContactDialog onClosed={onClosed} />}
       {popup === 'theme' && <ThemeDialog value={settings.theme} onPick={(theme) => onSettings({ ...settings, theme })} onClosed={onClosed} />}
       {popup === 'size' && (
         <TextSizeDialog value={settings.textSize} onPick={(textSize) => onSettings({ ...settings, textSize })} onClosed={onClosed} />
       )}
+      {popup === 'notifications' && <NotificationsDialog onClosed={onClosed} />}
       {popup === 'install' && <InstallDialog onClosed={onClosed} />}
     </div>
   );

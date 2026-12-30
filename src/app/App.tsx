@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'preact/compat';
 import { useCallback, useRef, useState } from 'preact/hooks';
 import { InstallBanner } from '../pwa/InstallGuide';
 import { UpdateBanner, useUpdateReady } from '../pwa/UpdateBanner';
@@ -15,6 +16,8 @@ import { TabIcon } from './icons';
 import { TABS, useRoute, type Tab } from './navigation';
 import { useOnline } from './online';
 import { useSettings } from './settings';
+
+const Admin = lazy(() => import('../screens/admin/Admin').then((m) => m.Admin));
 
 const LABELS: Record<Tab, string> = {
   home: 'Home',
@@ -59,7 +62,7 @@ export function App() {
       case 'apps':
         return <Apps onOpen={(id) => open('app', id)} />;
       case 'more':
-        return <More settings={settings} onSettings={setSettings} />;
+        return <More settings={settings} onSettings={setSettings} onAdmin={() => open('admin', 'messages')} />;
     }
   };
 
@@ -104,6 +107,11 @@ export function App() {
       {overlay?.kind === 'app' && <MinistryApp key={overlay.id} id={overlay.id} onClose={close} />}
       {overlay?.kind === 'bibles' && <BibleEditions language={overlay.id} onClose={close} onOpen={(id) => open('bible', id)} />}
       {overlay?.kind === 'bible' && <BibleReader key={overlay.id} id={overlay.id} onClose={close} />}
+      {overlay?.kind === 'admin' && (
+        <Suspense fallback={null}>
+          <Admin onClose={close} />
+        </Suspense>
+      )}
       {overlay?.kind === 'article' && <ArticleReader key={overlay.id} number={overlay.id} onClose={close} />}
     </>
   );

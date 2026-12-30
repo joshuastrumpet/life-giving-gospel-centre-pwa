@@ -12,6 +12,7 @@
   --dialog: #ece6f0;
   --menu: #f3edf7;
   --accent: #d97706;
+  --error: #b3261e;
   --bg: #fbf9f5;
   --on-bg: #19181b;
   --surface: #fff;
@@ -27,6 +28,7 @@
 }
 :root[data-theme='dark'] {
   color-scheme: dark;
+  --error: #f2b8b5;
   --primary: #a78bfa;
   --on-primary: #101116;
   --primary-container: #2e2048;

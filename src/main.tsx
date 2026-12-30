@@ -22,7 +22,9 @@ import './styles/shell.css';
 import { render } from 'preact';
 import { App } from './app/App';
 import './pwa/install';
+import { keepConnected } from './push/push';
 import { registerServiceWorker } from './pwa/register';
 
 render(<App />, document.getElementById('app')!);
 registerServiceWorker();
+keepConnected();

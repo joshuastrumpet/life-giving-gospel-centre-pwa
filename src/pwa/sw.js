@@ -57,3 +57,30 @@ addEventListener('fetch', (event) => {
   else if (path === '' || path === 'index.html') event.respondWith(savedOrWeb(url('index.html')));
   else if (!path.startsWith('bibles/') && !path.startsWith('calendar/')) event.respondWith(savedOrWeb(request));
 });
+
+// Church messages. iPhones stop allowing notifications if a message arrives and nothing is shown.
+addEventListener('push', (event) => {
+  let message = {};
+  try {
+    message = event.data.json().notification ?? {};
+  } catch {
+    // Not a church message; still show something.
+  }
+  event.waitUntil(
+    registration.showNotification(message.title ?? 'Life Giving Gospel Centre', {
+      body: message.body ?? '',
+      icon: url('icons/icon-192.png'),
+    }),
+  );
+});
+
+addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(
+    (async () => {
+      const open = await clients.matchAll({ type: 'window' });
+      if (open[0]) await open[0].focus();
+      else await clients.openWindow(registration.scope);
+    })(),
+  );
+});

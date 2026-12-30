@@ -1,0 +1,21 @@
+{
+  "name": "lggc-helper",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "observability": { "enabled": true },
+  "durable_objects": { "bindings": [{ "name": "DESK", "class_name": "Desk" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Desk"] }],
+  // Per internet address. Generous, because everyone at church may share one Wi-Fi.
+  "ratelimits": [{ "name": "LIMIT", "namespace_id": "1001", "simple": { "limit": 100, "period": 60 } }],
+  "vars": {
+    "APP_ORIGIN": "https://joshuastrumpet.github.io",
+    "PROJECT": "life-giving-gospel-centre",
+    // Public: identifies the Firebase project. It cannot send messages.
+    "WEB_KEY": "AIzaSyDi9h5UCYFCcv7wnuJvweiUJHcrR9n_Qb8",
+    // Test group. Change to church_all only when the owner says so: it reaches every Android user.
+    "TOPIC": "church_test",
+    "FCM_URL": "https://fcm.googleapis.com",
+    "LOGIN_URL": "https://identitytoolkit.googleapis.com"
+  }
+  // Secrets, set with `npx wrangler secret put NAME`: GOOGLE_KEY, ADMIN_UID, SETUP_CODE
+}

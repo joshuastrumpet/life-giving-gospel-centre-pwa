@@ -120,10 +120,7 @@
 }
 .edition__error {
   margin-top: 4px;
-  color: #b3261e;
-}
-:root[data-theme='dark'] .edition__error {
-  color: #f2b8b5;
+  color: var(--error);
 }
 .edition__download,
 .edition__open {

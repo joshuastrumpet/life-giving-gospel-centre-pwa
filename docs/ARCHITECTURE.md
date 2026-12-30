@@ -3,7 +3,7 @@
 A static web app: no server, no accounts, no paid service. What it must do is in [PRD.md](PRD.md).
 
 ## Tools
-Vite (build), Preact + TypeScript (screens), Vitest (tests), GitHub Actions (daily content, GitHub Pages). Not built yet: Firebase Messaging (push).
+Vite (build), Preact + TypeScript (screens), Vitest (tests), GitHub Actions (daily content, GitHub Pages). Notifications: Firebase Messaging and a Cloudflare Worker, see below.
 
 ## Folders
 | Path | Holds |
@@ -35,3 +35,13 @@ Vite (build), Preact + TypeScript (screens), Vitest (tests), GitHub Actions (dai
 - **Updates:** a new version is saved in the background when the app is opened or shown again. `UpdateBanner` then offers a refresh; otherwise it is used at the next opening.
 - **Bible text is never edited.** `kjv.json` is eBible.org's published text (`scripts/import-kjv.mjs`), with its marks for italics and paragraphs; the reader shows the italics. `tam_ov.json` is the 1957 O.V. of The Bible Society of India and Ceylon, typed by The Free Bible Foundation (`scripts/import-tamil.mjs`).
 - **Verse of the day:** AO Lab's list (`scripts/verse-of-the-day/`, MIT) and published picking rules (`src/data/pick-verse.ts`). `make-verses.mjs` adds the KJV and Tamil text and writes `src/data/verses.json`. English is the ESV: the daily job fetches 60 days of text into `public/data/esv.json` (secret `ESV_API_KEY`). Crossway allows at most 500 stored verses, so that file must never hold the whole list and never go into git. Without ESV text for a day, the KJV is shown and labelled KJV.
+
+## Notifications
+`helper/` is a small Cloudflare Worker (free plan). It is needed because sending requires a secret key, which must never be in the app.
+- **Receiving:** `src/push/` registers the phone with Firebase, and the helper adds it to the group in `TOPIC` (`helper/wrangler.jsonc`). `src/pwa/sw.js` shows the message. The Android app joins `church_all` by itself.
+- **Sending:** `src/screens/admin/`, opened by tapping the version in About 5 times. The taps only hide it. The helper requires the Firebase login of `ADMIN_UID` and a passkey (Face ID or fingerprint) for each message. It keeps the message until it is approved, and each approval works once.
+- **Setting up a phone** also needs `SETUP_CODE`. Only one phone can send; a new one replaces it.
+- **Secrets** (Cloudflare only): `GOOGLE_KEY`, `ADMIN_UID`, `SETUP_CODE`.
+- **`TOPIC` is `church_test`.** Change it to `church_all` only when the owner says so: that reaches every Android user.
+- **Testing:** while `FOR_EVERYONE` in `src/push/config.ts` is false, only phones that opened the admin screen see Notifications. Change it together with `TOPIC`.
+- **Test:** `cd helper && npm test` runs the app and helper with a pretend Google. Nothing is sent to real phones.

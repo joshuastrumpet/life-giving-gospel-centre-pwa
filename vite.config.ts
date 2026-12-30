@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import preact from '@preact/preset-vite';
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig, type Plugin } from 'vitest/config';
+import { version } from './package.json';
 
 /** Writes sw.js with the list of files that make up the app, so it opens offline. */
 function serviceWorker(): Plugin {
@@ -37,5 +38,7 @@ function serviceWorker(): Plugin {
 export default defineConfig({
   base: './',
   plugins: [preact(), serviceWorker()],
+  define: { __APP_VERSION__: JSON.stringify(version) },
+  test: { include: ['src/**/*.test.ts'] },
   build: { target: ['es2020', 'safari16.4'] },
 });

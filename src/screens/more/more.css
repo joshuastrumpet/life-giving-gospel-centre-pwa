@@ -377,3 +377,29 @@
 .choices [aria-pressed='true'] .label-medium {
   font-weight: 700;
 }
+
+.about__version {
+  padding: 12px 0;
+  color: var(--on-surface-variant);
+  text-align: center;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.notifications {
+  display: grid;
+  gap: 8px;
+}
+.notifications .body-small {
+  color: var(--on-surface-variant);
+}
+.notifications .button {
+  margin-top: 8px;
+}
+.notifications .button:not(.button--filled) {
+  border: 1px solid var(--outline);
+  color: var(--primary);
+}
+.notifications .notifications__error {
+  color: var(--error);
+}

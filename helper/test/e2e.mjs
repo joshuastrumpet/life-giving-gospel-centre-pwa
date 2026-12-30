@@ -1,0 +1,237 @@
+// Tests the app and the helper together, with a pretend Google. Sends nothing to real phones.
+// Run from helper/: npm test [folder for screenshots]
+import { spawn, execSync } from 'node:child_process';
+import { generateKeyPairSync } from 'node:crypto';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { chromium } from '../../node_modules/playwright-core/index.mjs';
+
+const APP = 'http://localhost:4199', HELPER = 'http://localhost:8799', GOOGLE = 'http://localhost:8798';
+const shots = process.argv[2];
+const root = join(import.meta.dirname, '../..');
+const tmp = mkdtempSync(join(tmpdir(), 'lggc-e2e-'));
+let failures = 0;
+const check = (name, ok, more = '') => { if (!ok) failures++; console.log(ok ? 'PASS' : 'FAIL', name, ok ? '' : more); };
+
+// --- pretend Google
+const google = { sent: [], joined: new Set(), refuse: 0, disabled: false, password: 'right horse battery', drop: false };
+const users = { 'pastor-token': 'PASTOR', 'other-token': 'SOMEONE' };
+const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Content-Type': 'application/json' };
+const server = createServer(async (req, res) => {
+  let text = ''; for await (const c of req) text += c;
+  const say = (status, body) => { res.writeHead(status, cors); res.end(JSON.stringify(body)); };
+  if (req.method === 'OPTIONS') return say(200, {});
+  const path = req.url.split('?')[0];
+  const body = text.startsWith('{') ? JSON.parse(text) : {};
+  if (path === '/token') return say(200, { access_token: 'google-access', expires_in: 3600 });
+  if (path === '/v1/token') return google.disabled ? say(400, { error: { message: 'USER_DISABLED' } }) : say(200, { id_token: 'pastor-token', refresh_token: 'r', expires_in: '3600' });
+  if (path.endsWith('signInWithPassword')) return body.password === google.password ? say(200, { idToken: body.email.startsWith('pastor') ? 'pastor-token' : 'other-token', refreshToken: 'r', expiresIn: '3600' }) : say(400, { error: { message: 'INVALID_LOGIN_CREDENTIALS' } });
+  if (path.endsWith('accounts:lookup')) return users[body.idToken] && !google.disabled ? say(200, { users: [{ localId: users[body.idToken] }] }) : say(400, { error: { message: 'INVALID_ID_TOKEN' } });
+  if (req.headers.authorization !== 'Bearer google-access') return say(401, {});
+  const topic = path.match(/registrations\/([\w-]+)\/topicSubscriptions/);
+  if (topic) { req.method === 'POST' ? google.joined.add(topic[1]) : google.joined.delete(topic[1]); return say(200, {}); }
+  if (path.endsWith('messages:send')) { if (google.refuse) return say(google.refuse, {}); google.sent.push(body.message); return say(200, { name: 'x' }); }
+  say(404, {});
+}).listen(8798);
+
+// --- the helper and the app
+const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048, privateKeyEncoding: { type: 'pkcs8', format: 'pem' }, publicKeyEncoding: { type: 'spki', format: 'pem' } });
+const key = JSON.stringify({ client_email: 'test@test', private_key: privateKey, token_uri: `${GOOGLE}/token` });
+writeFileSync(join(tmp, 'vars'), `APP_ORIGIN="${APP}"\nFCM_URL="${GOOGLE}"\nLOGIN_URL="${GOOGLE}"\nADMIN_UID="PASTOR"\nSETUP_CODE="blue river 4821"\nGOOGLE_KEY='${key}'\n`);
+const quiet = { ...process.env, WRANGLER_SEND_METRICS: 'false', WRANGLER_HIDE_BANNER: 'true' };
+const run = (file, args, cwd, env = quiet) => { const p = spawn(process.execPath, [file, ...args], { cwd, env }); p.log = ''; p.stdout.on('data', (d) => (p.log += d)); p.stderr.on('data', (d) => (p.log += d)); return p; };
+const build = run('node_modules/vite/bin/vite.js', ['build', '--outDir', join(tmp, 'app'), '--emptyOutDir'], root, { ...quiet, VITE_HELPER_URL: HELPER, VITE_LOGIN_URL: GOOGLE, VITE_REFRESH_URL: GOOGLE });
+const helper = run('node_modules/wrangler/bin/wrangler.js', ['dev', '--port', '8799', '--env-file', join(tmp, 'vars'), '--persist-to', join(tmp, 'state')], join(root, 'helper'));
+await new Promise((ok, no) => build.on('exit', (c) => (c ? no(new Error(build.log)) : ok())));
+const web = run('node_modules/vite/bin/vite.js', ['preview', '--port', '4199', '--strictPort', '--outDir', join(tmp, 'app')], root);
+const up = async (url) => { for (let i = 0; i < 100; i++) { if (await fetch(url).catch(() => null)) return; await new Promise((r) => setTimeout(r, 200)); } throw new Error(`${url} did not start\n${helper.log}${web.log}`); };
+
+let browser;
+try {
+  await Promise.all([up(APP), up(HELPER)]);
+  const call = async (path, body = {}, token, origin = APP) => {
+    const r = await fetch(HELPER + path, { method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json', ...(token && { Authorization: `Bearer ${token}` }) }, body: JSON.stringify(body) });
+    return { status: r.status, ...(await r.json()) };
+  };
+  const hello = { title: 'Hello', body: 'World' };
+
+  // --- break-in attempts before anything is set up
+  check('no login is refused', (await call('/admin/send/start', hello)).status === 401);
+  check('made-up login is refused', (await call('/admin/send/start', hello, 'fake')).status === 401);
+  check('another account is refused', (await call('/admin/send/start', hello, 'other-token')).status === 401);
+  check('another website is refused', (await call('/admin/status', {}, 'pastor-token', 'https://evil.example')).status === 403);
+  check('the right login alone cannot send', (await call('/admin/send/start', hello, 'pastor-token')).error === 'no-phone');
+  check('bad phone address is refused', (await call('/join', { phone: '../x' })).status === 400);
+  check('damaged request is refused', (await call('/join', null)).status === 400);
+
+  // --- the app
+  browser = await chromium.launch({ channel: 'chrome' });
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+  await ctx.grantPermissions(['notifications'], { origin: APP });
+  await ctx.addInitScript(() => {
+    const bytes = new Uint8Array(65).fill(7).buffer;
+    const sub = { endpoint: 'https://push.example/1', getKey: () => bytes, toJSON: () => ({}), unsubscribe: async () => ((window.__sub = null), true), options: { applicationServerKey: null } };
+    PushManager.prototype.subscribe = async () => (window.__sub = sub);
+    PushManager.prototype.getSubscription = async () => window.__sub ?? null;
+  });
+  const json = (body) => ({ status: 200, headers: cors, body: JSON.stringify(body) });
+  const asked = [];
+  let fid;
+  await ctx.route(/https:\/\/(firebaseinstallations|fcmregistrations)\.googleapis\.com/, (r) => {
+    const path = new URL(r.request().url()).pathname;
+    asked.push(`${r.request().method()} ${path}`);
+    const token = { token: 'x.e30.y', expiresIn: '604800s' };
+    if (path.endsWith('authTokens:generate')) return r.fulfill(json(token));
+    if (path.endsWith('/installations')) {
+      fid = r.request().postDataJSON().fid;
+      return r.fulfill(json({ name: 'n', fid, refreshToken: 'r', authToken: token }));
+    }
+    return r.fulfill(json({ name: `projects/x/registrations/${fid}` }));
+  });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  const warnings = [];
+  page.on('console', (m) => ['warning', 'error'].includes(m.type()) && warnings.push(m.text()));
+  const shot = (name) => shots && page.screenshot({ path: join(shots, `n-${name}.png`) });
+  const see = (text) => page.getByText(text).first().waitFor({ timeout: 8000 }).then(() => true, () => false);
+  const tap = (name) => page.getByRole('button', { name, exact: true }).click();
+
+  await page.goto(`${APP}/#/more`);
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  const row = page.getByRole('button', { name: /^Notifications/ });
+  check('church members do not see Notifications yet', (await row.count()) === 0);
+  await page.getByRole('button', { name: /^About our church/ }).click();
+  for (let i = 0; i < 5; i++) await page.getByText(/^Version \d/).click();
+  await see('Only the church admin can log in here.');
+  await tap('Back');
+  await row.click();
+  await shot('dialog');
+  await tap('Turn on notifications');
+  check('notifications turn on', await see('Notifications are on.'), [...asked, ...warnings].join('\n'));
+  check('the phone joined the group', google.joined.size === 1, [...google.joined].join());
+  const phone = [...google.joined][0];
+  await shot('on');
+  await tap('Close');
+  await page.waitForTimeout(400);
+  check('the row says On', await page.getByRole('button', { name: /^Notifications\s*On/ }).isVisible());
+
+  // --- a message arrives
+  const cdp = await ctx.newCDPSession(page);
+  let registrationId;
+  cdp.on('ServiceWorker.workerRegistrationUpdated', (e) => (registrationId = e.registrations[0]?.registrationId ?? registrationId));
+  await cdp.send('ServiceWorker.enable');
+  await page.waitForTimeout(500);
+  const shown = () => page.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map((n) => [n.title, n.body]));
+  await cdp.send('ServiceWorker.deliverPushMessage', { origin: APP, registrationId, data: JSON.stringify({ notification: { title: 'ஆராதனை', body: 'நாளை காலை 9:30' } }) });
+  await page.waitForTimeout(1000);
+  check('a message is shown, in Tamil', JSON.stringify(await shown()).includes('நாளை காலை 9:30'), JSON.stringify(await shown()));
+  await cdp.send('ServiceWorker.deliverPushMessage', { origin: APP, registrationId, data: 'broken' });
+  await page.waitForTimeout(700);
+  check('a damaged message still shows something', (await shown()).length >= 1 && JSON.stringify(await shown()).includes('Life Giving Gospel Centre'));
+
+  // --- admin
+  await page.getByRole('button', { name: /^About our church/ }).click();
+  const version = page.getByText(/^Version \d/);
+  await version.scrollIntoViewIfNeeded();
+  await shot('version');
+  for (let i = 0; i < 4; i++) await version.click();
+  await page.waitForTimeout(500);
+  check('4 taps do nothing', await version.isVisible());
+  await version.click();
+  check('5 taps open the login', await see('Only the church admin can log in here.'));
+  await shot('login');
+  const login = async (email, password) => { await page.getByLabel('Email').fill(email); await page.getByLabel('Password').fill(password); await tap('Log in'); };
+  await login('pastor@example.com', 'guess');
+  check('wrong password is explained', await see('The email or password is not right.'));
+  await login('other@example.com', google.password);
+  check('another account cannot enter', await see('This account cannot send messages.'));
+  await login('pastor@example.com', google.password);
+  check('the admin gets in', await see('Set up this phone'));
+  await shot('setup');
+
+  await cdp.send('WebAuthn.enable');
+  const { authenticatorId } = await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
+  const setUp = async (code) => { await page.getByLabel('Setup code').fill(code); await tap('Set up Face ID or fingerprint'); };
+  await setUp('12345');
+  check('wrong setup code is refused', await see('That setup code is not right.'));
+  await setUp('blue river 4821');
+  check('fingerprint is set up', await page.getByLabel('Title').waitFor({ timeout: 8000 }).then(() => true, () => false), await page.innerText('.admin'));
+
+  const TITLE = 'ஞாயிறு ஆராதனை', BODY = 'நாளை காலை 9:30 மணிக்கு ஆராதனை நடைபெறும்.\nAll are welcome!';
+  await page.getByLabel('Title').fill(TITLE);
+  await page.getByLabel('Message').fill(BODY);
+  await shot('write');
+  await tap('Send a test to my phone');
+  check('test goes out', await see('Test sent to this phone.'));
+  check('the test goes to this phone only', google.sent.length === 1 && google.sent[0].fid === phone && !google.sent[0].topic, JSON.stringify(google.sent));
+
+  await tap('Send to everyone');
+  check('it asks first', (await see('Send this to everyone?')) && google.sent.length === 1);
+  await shot('sure');
+  await cdp.send('WebAuthn.setUserVerified', { authenticatorId, isUserVerified: false });
+  await tap('Yes, send to everyone');
+  await page.locator('.admin__error').waitFor({ timeout: 70000 }).catch(() => {});
+  check('a wrong finger sends nothing', google.sent.length === 1 && (await page.locator('.admin__error').isVisible()));
+  await cdp.send('WebAuthn.setUserVerified', { authenticatorId, isUserVerified: true });
+  google.refuse = 400;
+  await tap('Yes, send to everyone');
+  check('a refusal by Google is explained', await see('Nothing was sent. Please try again.'), await page.innerText('.admin'));
+  google.refuse = 503;
+  await tap('Yes, send to everyone');
+  check('an unclear result says so', await see('The message may have gone out'), await page.innerText('.admin'));
+  google.refuse = 0;
+
+  // Copy the approval that the phone sends, to try it again.
+  let approval;
+  page.on('request', (r) => r.url().endsWith('/admin/send/finish') && (approval = r.postDataJSON()));
+  await tap('Yes, send to everyone');
+  check('it is sent to everyone', await see('Sent to everyone.'));
+  const last = google.sent.at(-1);
+  check('text arrives unchanged, to the test group', google.sent.length === 2 && last.topic === 'church_test' && last.notification.title === TITLE && last.notification.body === BODY, JSON.stringify(last));
+  check('Android details are right', last.android.notification.channel_id === 'church_announcements_channel');
+  check('the form is empty again', (await page.getByLabel('Title').inputValue()) === '');
+  await shot('sent');
+
+  // --- break-in attempts afterwards
+  check('a copied approval does not send again', (await call('/admin/send/finish', approval, 'pastor-token')).error === 'expired');
+  await call('/admin/send/start', { title: 'FAKE', body: 'FAKE' }, 'pastor-token');
+  check('an old approval does not fit a new message', (await call('/admin/send/finish', approval, 'pastor-token')).status === 403);
+  check('too long a message is refused', (await call('/admin/send/start', { title: 'x', body: 'y'.repeat(701) }, 'pastor-token')).status === 400);
+  const guesses = await Promise.all(Array.from({ length: 12 }, () => call('/admin/setup/start', { code: 'guess' }, 'pastor-token')));
+  check('guessing the setup code gets locked', guesses.filter((g) => g.status === 403).length <= 5 && guesses.some((g) => g.error === 'locked'), JSON.stringify(guesses.map((g) => g.error)));
+  check('locked even with the right code', (await call('/admin/setup/start', { code: 'blue river 4821' }, 'pastor-token')).error === 'locked');
+  check('nothing else was sent', google.sent.length === 2);
+
+  // --- staying logged in, and a disabled account
+  await page.getByLabel('Title').fill('Draft');
+  await page.reload();
+  check('stays logged in and keeps the draft', await page.getByLabel('Title').waitFor({ timeout: 8000 }).then(async () => (await page.getByLabel('Title').inputValue()) === 'Draft', () => false));
+  google.disabled = true;
+  check('a disabled account is refused', (await call('/admin/send/start', hello, 'pastor-token')).status === 401);
+  await page.reload();
+  check('and is logged out of the app', await see('This account has been switched off.'), await page.innerText('body'));
+
+  // --- turning off
+  await page.goto(`${APP}/#/more`); await page.reload();
+  await page.getByRole('button', { name: /^Notifications/ }).click();
+  await tap('Turn off notifications');
+  check('notifications turn off', (await see('Get church news')) && google.joined.size === 0);
+  check('no errors in the app', errors.length === 0, errors.join('\n'));
+} catch (e) {
+  failures++;
+  console.log('FAIL', e.message, helper.log.slice(-1500));
+} finally {
+  await browser?.close();
+  server.close(); server.closeAllConnections();
+  for (const p of [helper, web]) {
+    if (process.platform === 'win32') try { execSync(`taskkill /pid ${p.pid} /T /F`, { stdio: 'ignore' }); } catch {}
+    else p.kill();
+  }
+  await new Promise((r) => setTimeout(r, 500));
+  rmSync(tmp, { recursive: true, force: true, maxRetries: 5 });
+}
+console.log(failures ? `${failures} failed` : 'All passed');
+process.exit(failures ? 1 : 0);

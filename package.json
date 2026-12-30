@@ -1,7 +1,7 @@
 {
   "name": "life-giving-gospel-centre-pwa",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -19,6 +19,8 @@
     "@fontsource/noto-serif": "^6.0.1",
     "@fontsource/poppins": "^6.0.0",
     "@fontsource/roboto": "^6.0.1",
+    "@simplewebauthn/browser": "^14.2.0",
+    "firebase": "^13.5.1",
     "preact": "^11.3.0"
   },
   "devDependencies": {

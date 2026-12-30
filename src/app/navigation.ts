@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'preact/hooks';
 
 export const TABS = ['home', 'resources', 'media', 'apps', 'more'] as const;
 export type Tab = (typeof TABS)[number];
-const OVERLAYS = ['video', 'article', 'app', 'bibles', 'bible'] as const;
+const OVERLAYS = ['video', 'article', 'app', 'bibles', 'bible', 'admin'] as const;
 export type OverlayKind = (typeof OVERLAYS)[number];
 /** Addresses look like #/media or, with something open on top, #/media/video/abc123 */
 export interface Route {
