@@ -16,6 +16,7 @@ import { More } from '../screens/more/More';
 import { BibleEditions } from '../screens/resources/BibleEditions';
 import { BibleReader } from '../screens/resources/BibleReader';
 import { Resources } from '../screens/resources/Resources';
+import { shouldTour, Tour } from '../screens/tour/Tour';
 import { Icon, TabIcon } from './icons';
 import { TABS, useRoute, type Tab } from './navigation';
 import { useOnline } from './online';
@@ -54,12 +55,18 @@ export function App() {
   }, [open]);
   useEffect(() => watchMessages(openMessages), [openMessages]);
 
+  const [touring, setTouring] = useState(false);
   const [asking, setAsking] = useState(false);
   useEffect(() => {
-    // A moment later, so that people first see the app.
-    const timer = setTimeout(() => !history.state?.dialog && !history.state?.overlay && shouldAsk() && setAsking(true), 1500);
+    if (touring) return;
+    // A moment later, so that people first see the app. The tour comes first, then the question about notifications.
+    const timer = setTimeout(() => {
+      if (history.state?.dialog || history.state?.overlay) return;
+      if (shouldTour()) setTouring(true);
+      else if (shouldAsk()) setAsking(true);
+    }, 1200);
     return () => clearTimeout(timer);
-  }, []);
+  }, [touring]);
 
   const screen = (t: Tab) => {
     switch (t) {
@@ -79,7 +86,7 @@ export function App() {
       case 'apps':
         return <Apps onOpen={(id) => open('app', id)} />;
       case 'more':
-        return <More settings={settings} onSettings={setSettings} onAdmin={() => open('admin', 'messages')} />;
+        return <More settings={settings} onSettings={setSettings} onAdmin={() => open('admin', 'messages')} onTour={() => setTouring(true)} />;
     }
   };
 
@@ -126,6 +133,7 @@ export function App() {
           ))}
         </nav>
       </div>
+      {touring && <Tour onClosed={() => setTouring(false)} />}
       {asking && (
         <NotificationsDialog
           first

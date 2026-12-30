@@ -45,5 +45,6 @@ Vite (build), Preact + TypeScript (screens), Vitest (tests), GitHub Actions (dai
 - **Secrets** (Cloudflare only): `GOOGLE_KEY`, `ADMIN_UID`, `SETUP_CODE`.
 - **`TOPIC` is `church_all`** since 30 December 2026, approved by the owner: "Send to everyone" reaches every Android and web app user. Never use it for tests; use "Send a test to my phone".
 - **`FOR_EVERYONE`** in `src/push/config.ts` shows the bell and Notifications to all. Change it together with `TOPIC` (`false` and `church_test` for testing).
-- **Asking:** the installed app asks once, soon after it first opens. Phones may only be asked after a tap, so our own pop-up comes first.
+- **Tour:** `src/screens/tour/` opens once by itself in the installed app, and from More.
+- **Asking:** the installed app asks once, after the tour. Phones may only be asked after a tap, so our own pop-up comes first.
 - **Test:** `cd helper && npm test` runs the app and helper with a pretend Google. Nothing is sent to real phones.

@@ -26,9 +26,10 @@ interface Props {
   settings: Settings;
   onSettings: (s: Settings) => void;
   onAdmin: () => void;
+  onTour: () => void;
 }
 
-export function More({ settings, onSettings, onAdmin }: Props) {
+export function More({ settings, onSettings, onAdmin, onTour }: Props) {
   const [popup, setPopup] = useState<Popup | null>(null);
   const onClosed = () => setPopup(null);
 
@@ -59,6 +60,7 @@ export function More({ settings, onSettings, onAdmin }: Props) {
             onClick={() => setPopup('notifications')}
           />
         )}
+        <Row icon="tour" title="Tour of the app" text="See what is where" onClick={onTour} />
         {!isInstalled() && (
           <Row icon="install" title="Install this app" text="Add it to your Home Screen" onClick={() => setPopup('install')} />
         )}
