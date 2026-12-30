@@ -1,0 +1,36 @@
+.messages {
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--on-bg);
+}
+.messages__page {
+  flex: 1;
+  overflow-y: auto;
+  padding: 18px 16px calc(24px + env(safe-area-inset-bottom));
+}
+.messages__card {
+  max-width: 560px;
+  margin: 0 auto 12px;
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--shadow-3);
+  color: var(--on-surface);
+}
+.messages__card h2 {
+  margin: 4px 0 6px;
+}
+.messages__card h2,
+.messages__body {
+  /* A long web address may break; words stay whole. */
+  overflow-wrap: break-word;
+}
+.messages__body {
+  white-space: pre-wrap;
+  user-select: text;
+}
+.messages__note {
+  padding: 12px 0 20px;
+  text-align: center;
+}

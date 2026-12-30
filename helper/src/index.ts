@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { PHONE_ID, Refused, sendFinish, sendStart, setupFinish, setupStart } from './desk.ts';
+import { PHONE_ID, Refused, removeMessage, sendFinish, sendStart, sentMessages, setupFinish, setupStart } from './desk.ts';
 import { isAdmin, join, leave, type Settings } from './google.ts';
 
 interface Env extends Settings {
@@ -25,6 +25,10 @@ export class Desk extends DurableObject<Env> {
     const store = this.ctx.storage;
     const result = await answer(async () => {
       switch (path) {
+        case '/messages':
+          return sentMessages(this.env, store);
+        case '/admin/messages/remove':
+          return removeMessage(this.env, store, input.id);
         case '/admin/status':
           return { phone: !!(await store.get('passkey')) };
         case '/admin/setup/start':
@@ -62,9 +66,12 @@ async function route(request: Request, env: Env): Promise<Answer> {
       if (typeof input.phone !== 'string' || !PHONE_ID.test(input.phone)) throw new Refused('bad-request');
       return path === '/join' ? join(env, input.phone) : leave(env, input.phone);
     }
-    if (!path.startsWith('/admin/')) throw new Refused('not-found', 404);
-    const idToken = request.headers.get('Authorization')?.replace(/^Bearer /, '') ?? '';
-    if (!(await isAdmin(env, idToken))) throw new Refused('not-admin', 401);
+    // The list is for everyone; all other work at the desk is for the admin.
+    if (path !== '/messages') {
+      if (!path.startsWith('/admin/')) throw new Refused('not-found', 404);
+      const idToken = request.headers.get('Authorization')?.replace(/^Bearer /, '') ?? '';
+      if (!(await isAdmin(env, idToken))) throw new Refused('not-admin', 401);
+    }
     const result = JSON.parse(await env.DESK.getByName('admin').handle(path, input)) as Answer;
     if (result.status !== 200) throw new Refused((result.body as { error: string }).error, result.status);
     return result.body;

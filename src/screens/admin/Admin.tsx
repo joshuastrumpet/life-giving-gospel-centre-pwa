@@ -4,11 +4,12 @@ import { useEffect, useState } from 'preact/hooks';
 import { Icon } from '../../app/icons';
 import { Overlay } from '../../app/Overlay';
 import { askHelper, HelperError } from '../../push/helper';
+import { refreshMessages, sentAt, setMessages, useMessages, type ChurchMessage } from '../../push/messages';
 import { phoneId } from '../../push/push';
 import { idToken, isSignedIn, LoginError, sendPasswordReset, signIn, signOut } from './login';
 import './admin.css';
 
-type Step = 'loading' | 'login' | 'setup' | 'write' | 'trouble';
+type Step = 'loading' | 'login' | 'setup' | 'write' | 'sent' | 'trouble';
 
 const MESSAGES: Record<string, string> = {
   offline: 'No connection. Check your internet and try again.',
@@ -89,7 +90,8 @@ export function Admin({ onClose }: { onClose: () => void }) {
         )}
         {step === 'login' && <Login error={error} onDone={begin} />}
         {step === 'setup' && <Setup onDone={() => setStep('write')} />}
-        {step === 'write' && <Write onNewPhone={() => setStep('setup')} />}
+        {step === 'write' && <Write onNewPhone={() => setStep('setup')} onSentList={() => setStep('sent')} />}
+        {step === 'sent' && <SentList onBack={() => setStep('write')} />}
       </div>
     </Overlay>
   );
@@ -218,7 +220,7 @@ function savedDraft(): { title: string; body: string } {
   }
 }
 
-function Write({ onNewPhone }: { onNewPhone: () => void }) {
+function Write({ onNewPhone, onSentList }: { onNewPhone: () => void; onSentList: () => void }) {
   const [draft, setDraft] = useState(savedDraft);
   const [sending, setSending] = useState<{ everyone: boolean } | null>(null);
   const [error, setError] = useState('');
@@ -244,7 +246,10 @@ function Write({ onNewPhone }: { onNewPhone: () => void }) {
         onBack={() => setSending(null)}
         onSent={() => {
           setSending(null);
-          if (everyone) change({ title: '', body: '' });
+          if (everyone) {
+            change({ title: '', body: '' });
+            refreshMessages().catch(() => {}); // For the bell.
+          }
           setNote(everyone ? 'Sent to everyone.' : 'Test sent to this phone.');
         }}
       />
@@ -286,10 +291,54 @@ function Write({ onNewPhone }: { onNewPhone: () => void }) {
       <button type="submit" class="button button--filled label-large" disabled={!ready}>
         Send to everyone
       </button>
+      <button type="button" class="admin__link body-small" onClick={onSentList}>
+        See or remove sent messages
+      </button>
       <button type="button" class="admin__link body-small" onClick={onNewPhone}>
         Changed your phone? Set up this one
       </button>
     </form>
+  );
+}
+
+/** What people see behind the bell. */
+function SentList({ onBack }: { onBack: () => void }) {
+  const { messages } = useMessages();
+  const [asking, setAsking] = useState('');
+  const [loaded, setLoaded] = useState(false);
+  const { busy, error, run } = useWork();
+  useEffect(() => void run(refreshMessages).then(() => setLoaded(true)), []);
+
+  const remove = (id: string) =>
+    run(async () => {
+      setMessages((await ask<{ messages: ChurchMessage[] }>('/admin/messages/remove', { id })).messages);
+      setAsking('');
+    });
+  return (
+    <div class="admin__sure">
+      <h2 class="title-medium">Sent messages</h2>
+      <p class="body-medium">Removing a message takes it out of the app. It does not take back notifications already on people’s phones.</p>
+      {error && <Problem>{error}</Problem>}
+      {messages.map((m) => (
+        <div key={m.id} class="admin__sent">
+          <p class="body-small">{sentAt(m.at)}</p>
+          <Preview title={m.title} body={m.body} />
+          {asking === m.id ? (
+            <button type="button" class="button button--filled label-large" disabled={busy} onClick={() => remove(m.id)}>
+              {busy ? 'Please wait…' : 'Yes, remove it'}
+            </button>
+          ) : (
+            <button type="button" class="button label-large" disabled={busy} onClick={() => setAsking(m.id)}>
+              Remove
+            </button>
+          )}
+        </div>
+      ))}
+      {messages.length === 0 && !error && <p class="body-medium">{loaded ? 'No messages yet.' : 'Please wait…'}</p>}
+      <button type="button" class="button label-large" onClick={onBack}>
+        Go back
+      </button>
+    </div>
   );
 }
 

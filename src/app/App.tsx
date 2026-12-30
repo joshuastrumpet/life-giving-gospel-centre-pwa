@@ -1,5 +1,7 @@
 import { lazy, Suspense } from 'preact/compat';
-import { useCallback, useRef, useState } from 'preact/hooks';
+import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
+import { useMessages, watchMessages } from '../push/messages';
+import { pushOffered } from '../push/push';
 import { InstallBanner } from '../pwa/InstallGuide';
 import { UpdateBanner, useUpdateReady } from '../pwa/UpdateBanner';
 import { Apps } from '../screens/apps/Apps';
@@ -8,11 +10,12 @@ import { Home } from '../screens/home/Home';
 import { ArticleReader } from '../screens/media/ArticleReader';
 import { Media, type MediaTab } from '../screens/media/Media';
 import { VideoPlayer } from '../screens/media/VideoPlayer';
+import { Messages } from '../screens/messages/Messages';
 import { More } from '../screens/more/More';
 import { BibleEditions } from '../screens/resources/BibleEditions';
 import { BibleReader } from '../screens/resources/BibleReader';
 import { Resources } from '../screens/resources/Resources';
-import { TabIcon } from './icons';
+import { Icon, TabIcon } from './icons';
 import { TABS, useRoute, type Tab } from './navigation';
 import { useOnline } from './online';
 import { useSettings } from './settings';
@@ -33,6 +36,7 @@ export function App() {
   const updateReady = useUpdateReady();
   const { route, go, open, close } = useRoute();
   const { tab, overlay } = route;
+  const { unread } = useMessages();
   const [mediaTab, setMediaTab] = useState<MediaTab>('watch');
   const visited = useRef(new Set<Tab>()).current;
   visited.add(tab);
@@ -43,6 +47,11 @@ export function App() {
   };
   const openVideo = useCallback((id: string) => open('video', id), [open]);
   const openArticle = useCallback((number: string) => open('article', number), [open]);
+
+  const openMessages = useCallback(() => {
+    if (!history.state?.dialog) open('messages', 'all'); // A pop-up would stay on top of it.
+  }, [open]);
+  useEffect(() => watchMessages(openMessages), [openMessages]);
 
   const screen = (t: Tab) => {
     switch (t) {
@@ -75,6 +84,12 @@ export function App() {
             <span class="top-bar__name">Life Giving</span>
             <span class="top-bar__centre">Gospel Centre</span>
           </div>
+          {pushOffered() && (
+            <button type="button" class="icon-button top-bar__bell" aria-label={unread ? 'Notifications, new' : 'Notifications'} onClick={openMessages}>
+              <Icon name="bellOutline" />
+              {unread && <span class="top-bar__dot" />}
+            </button>
+          )}
         </header>
 
         {!online && (
@@ -107,6 +122,7 @@ export function App() {
       {overlay?.kind === 'app' && <MinistryApp key={overlay.id} id={overlay.id} onClose={close} />}
       {overlay?.kind === 'bibles' && <BibleEditions language={overlay.id} onClose={close} onOpen={(id) => open('bible', id)} />}
       {overlay?.kind === 'bible' && <BibleReader key={overlay.id} id={overlay.id} onClose={close} />}
+      {overlay?.kind === 'messages' && <Messages onClose={close} />}
       {overlay?.kind === 'admin' && (
         <Suspense fallback={null}>
           <Admin onClose={close} />

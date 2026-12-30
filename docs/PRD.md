@@ -14,7 +14,7 @@ A Progressive Web App that is an **exact replica** of the Android app (version 2
 ## 3. Invariants (must never break)
 1. **Zero budget:** free tools only (GitHub, Firebase Spark). No paid APIs, servers or Cloud Functions.
 2. **Exact replica:** same layout, colours, text, order and behaviour as Android version 2.
-3. **Hidden as in version 2:** notification bell (top bar), Truth Anchor banner (Home), "About this app" row (More). Code may exist, but they stay hidden.
+3. **Hidden as in version 2:** Truth Anchor banner (Home), "About this app" row (More). Code may exist, but they stay hidden.
 4. **No CDNs:** fonts, scripts and styles are bundled locally (including inside the ministry apps).
 5. **Tamil safety:** `word-break: keep-all; overflow-wrap: normal; hyphens: none;` on all Tamil text.
 6. **Offline first:** the app shell, catalogs, downloaded Bibles and the ministry apps work without internet.
@@ -34,7 +34,7 @@ A Progressive Web App that is an **exact replica** of the Android app (version 2
 ## 5. Screens & acceptance criteria
 
 ### 5.1 App shell
-- [x] Top bar 64 px high (measured from the version 2 screenshots) with 32 px church logo and two-line title. **Bell hidden.**
+- [x] Top bar 64 px high (measured from the version 2 screenshots) with 32 px church logo and two-line title. Notification bell at the right (added in web version 1.2 at the owner's request; hidden in Android version 2).
 - [x] Bottom navigation, 5 tabs in this order: **Home · Resources · Media · Apps · More**, same icons and labels.
 - [x] Tab switching keeps each tab's scroll position and state.
 - [x] Browser/system back behaves like the Android back stack.

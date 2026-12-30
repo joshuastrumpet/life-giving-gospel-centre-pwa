@@ -84,6 +84,10 @@
 .admin__preview .body-medium {
   white-space: pre-wrap;
 }
+.admin__sent {
+  display: grid;
+  gap: 8px;
+}
 .admin__link {
   padding: 10px;
   color: var(--on-surface-variant);

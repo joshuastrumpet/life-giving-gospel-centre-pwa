@@ -64,6 +64,8 @@ try {
   check('another website is refused', (await call('/admin/status', {}, 'pastor-token', 'https://evil.example')).status === 403);
   check('the right login alone cannot send', (await call('/admin/send/start', hello, 'pastor-token')).error === 'no-phone');
   check('bad phone address is refused', (await call('/join', { phone: '../x' })).status === 400);
+  check('a stranger cannot remove messages', (await call('/admin/messages/remove', { id: 'x' })).status === 401);
+  check('the list starts empty', (await call('/messages')).messages?.length === 0);
   check('damaged request is refused', (await call('/join', null)).status === 400);
 
   // --- the app
@@ -113,8 +115,10 @@ try {
 
   await page.goto(`${APP}/#/more`);
   await page.evaluate(() => navigator.serviceWorker.ready);
-  const row = page.getByRole('button', { name: /^Notifications/ });
+  const row = page.locator('.more__row', { hasText: 'Notifications' });
   check('church members do not see Notifications yet', (await row.count()) === 0);
+  const bell = page.locator('.top-bar__bell'), dot = page.locator('.top-bar__dot');
+  check('nor the bell', (await bell.count()) === 0);
   await page.getByRole('button', { name: /^About our church/ }).click();
   for (let i = 0; i < 5; i++) await page.getByText(/^Version \d/).click();
   await see('Only the church admin can log in here.');
@@ -128,7 +132,7 @@ try {
   await shot('on');
   await tap('Close');
   await page.waitForTimeout(400);
-  check('the row says On', await page.getByRole('button', { name: /^Notifications\s*On/ }).isVisible());
+  check('the row says On', await page.locator('.more__row', { hasText: /Notifications\s*On/ }).isVisible());
 
   // --- a message arrives
   const cdp = await ctx.newCDPSession(page);
@@ -217,6 +221,33 @@ try {
   check('the form is empty again', (await page.getByLabel('Title').inputValue()) === '');
   await shot('sent');
 
+  // --- the bell
+  const listed = (await call('/messages')).messages;
+  check('the bell list has it, without the tests', listed.length === 1 && listed[0].title === TITLE && listed[0].body === BODY, JSON.stringify(listed));
+  await page.goto(`${APP}/#/home`); await page.reload();
+  check('the red dot shows', await dot.waitFor({ timeout: 8000 }).then(() => true, () => false));
+  await page.waitForTimeout(500);
+  await shot('bell');
+  await bell.click();
+  check('the bell opens the message in full', (await see('All are welcome!')) && (await page.locator('.messages__body').innerText()) === BODY);
+  await page.waitForTimeout(400);
+  await shot('messages');
+  await tap('Back');
+  check('the red dot is gone', await dot.waitFor({ state: 'detached', timeout: 3000 }).then(() => true, () => false));
+  const worker = ctx.serviceWorkers()[0];
+  await worker.evaluate(async () => { for (const c of await self.clients.matchAll({ type: 'window' })) c.postMessage('message-tapped'); });
+  check('tapping a notification opens the list', await page.locator('.messages__card').waitFor({ timeout: 5000 }).then(() => true, () => false));
+  await ctx.setOffline(true); await page.reload();
+  check('the list works offline', (await see('All are welcome!')) && (await see('Could not get new messages.')), await page.innerText('body'));
+  await ctx.setOffline(false);
+  await page.goto(`${APP}/#/more/admin/messages`); await page.reload();
+  await tap('See or remove sent messages');
+  await tap('Remove');
+  await shot('remove');
+  await tap('Yes, remove it');
+  check('the admin can remove a message', (await see('No messages yet.')) && (await call('/messages')).messages.length === 0);
+  await tap('Go back');
+
   // --- break-in attempts afterwards
   check('a copied approval does not send again', (await call('/admin/send/finish', approval, 'pastor-token')).error === 'expired');
   await call('/admin/send/start', { title: 'FAKE', body: 'FAKE' }, 'pastor-token');
@@ -238,7 +269,7 @@ try {
 
   // --- turning off
   await page.goto(`${APP}/#/more`); await page.reload();
-  await page.getByRole('button', { name: /^Notifications/ }).click();
+  await page.locator('.more__row', { hasText: 'Notifications' }).click();
   await tap('Turn off notifications');
   check('notifications turn off', (await see('Get church news')) && google.joined.size === 0);
   check('no errors in the app', errors.length === 0, errors.join('\n'));

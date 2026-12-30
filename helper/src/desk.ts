@@ -36,9 +36,18 @@ interface Waiting {
   message?: Message;
 }
 
+/** A message that went to everyone, shown behind the bell in the app. */
+export interface Sent {
+  id: string;
+  title: string;
+  body: string;
+  at: number;
+}
+
 export const MAX_TITLE = 80;
 export const MAX_BODY = 700;
 export const PHONE_ID = /^[\w-]{22}$/;
+const KEEP = 50;
 const FIVE_MINUTES = 300_000;
 const WRONG_CODES = 5;
 const LOCKED_FOR = 3_600_000;
@@ -93,6 +102,17 @@ export async function setupFinish(env: Settings, store: Store, response: Registr
   await store.put<Passkey>('passkey', { id, publicKey, counter });
 }
 
+// Per group, so that messages from testing disappear when TOPIC changes.
+const listKey = (env: Settings) => `sent:${env.TOPIC}`;
+
+export const sentMessages = async (env: Settings, store: Store) => ({ messages: (await store.get<Sent[]>(listKey(env))) ?? [] });
+
+export async function removeMessage(env: Settings, store: Store, id: unknown) {
+  const messages = (await sentMessages(env, store)).messages.filter((m) => m.id !== id);
+  await store.put(listKey(env), messages);
+  return { messages };
+}
+
 function readMessage(input: { title?: unknown; body?: unknown; phone?: unknown }): Message {
   const title = typeof input.title === 'string' ? input.title.trim() : '';
   const body = typeof input.body === 'string' ? input.body.trim() : '';
@@ -137,4 +157,8 @@ export async function sendFinish(env: Settings, store: Store, response: Authenti
     console.error(e);
     throw new Refused('not-sent', 502);
   }
+  if (message.phone) return; // A test.
+  const { messages } = await sentMessages(env, store);
+  const sent: Sent = { id: crypto.randomUUID(), title: message.title, body: message.body, at: Date.now() };
+  await store.put(listKey(env), [sent, ...messages].slice(0, KEEP));
 }
