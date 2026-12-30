@@ -78,6 +78,7 @@ try {
     PushManager.prototype.subscribe = async () => (window.__sub = sub);
     PushManager.prototype.getSubscription = async () => window.__sub ?? null;
   });
+  await ctx.addInitScript(() => Object.defineProperty(navigator, 'standalone', { get: () => !window.name.includes('browser') })); // Installed.
   // As strict as an iPhone: Face ID only directly inside a tap, not after waiting for the internet.
   await ctx.addInitScript(() => {
     let inTap = false;
@@ -113,17 +114,45 @@ try {
   const see = (text) => page.getByText(text).first().waitFor({ timeout: 8000 }).then(() => true, () => false);
   const tap = (name) => page.getByRole('button', { name, exact: true }).click();
 
-  await page.goto(`${APP}/#/more`);
+  await page.goto(APP);
   await page.evaluate(() => navigator.serviceWorker.ready);
+  const ask = page.getByRole('dialog', { name: 'Notifications' });
+  const asks = () => ask.waitFor({ timeout: 4000 }).then(() => true, () => false);
+  await page.evaluate(() => (window.name = 'browser'));
+  await page.reload();
+  check('a visitor in the browser is not asked', !(await asks()));
+  await page.evaluate(() => (window.name = ''));
+  await page.reload();
+  check('the installed app asks at the first start', await asks());
+  await page.waitForTimeout(400);
+  await shot('ask');
+  await tap('Not now');
+  await page.reload();
+  check('it does not ask again', !(await asks()));
+  await page.evaluate(() => localStorage.removeItem('lggc.push.asked'));
+  await page.reload();
+  await asks();
+  await tap('Turn on notifications');
+  check('turning on from the question works', (await see('Notifications are on.')) && google.joined.size === 1, [...asked, ...warnings].join('\n'));
+  await tap('Close');
+  await page.waitForTimeout(400);
+  google.joined.clear();
+  await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('lggc.push')); delete s.everyone; localStorage.setItem('lggc.push', JSON.stringify(s)); });
+  await page.reload();
+  for (let i = 0; i < 40 && !google.joined.size; i++) await page.waitForTimeout(200);
+  check('a phone from testing moves to the new group by itself', google.joined.size === 1, warnings.join('\n'));
+  await page.goto(`${APP}/#/more`); await page.reload();
   const row = page.locator('.more__row', { hasText: 'Notifications' });
-  check('church members do not see Notifications yet', (await row.count()) === 0);
+  check('everyone sees Notifications', await row.isVisible());
   const bell = page.locator('.top-bar__bell'), dot = page.locator('.top-bar__dot');
-  check('nor the bell', (await bell.count()) === 0);
+  check('and the bell', await bell.isVisible());
   await page.getByRole('button', { name: /^About our church/ }).click();
   for (let i = 0; i < 5; i++) await page.getByText(/^Version \d/).click();
   await see('Only the church admin can log in here.');
   await tap('Back');
   await row.click();
+  await tap('Turn off notifications');
+  await see('Get church news');
   await shot('dialog');
   await tap('Turn on notifications');
   check('notifications turn on', await see('Notifications are on.'), [...asked, ...warnings].join('\n'));
@@ -216,7 +245,7 @@ try {
   await tap('Yes, send to everyone');
   check('it is sent to everyone', await see('Sent to everyone.'));
   const last = google.sent.at(-1);
-  check('text arrives unchanged, to the test group', google.sent.length === 2 && last.topic === 'church_test' && last.notification.title === TITLE && last.notification.body === BODY, JSON.stringify(last));
+  check('text arrives unchanged, to the group for everyone', google.sent.length === 2 && last.topic === 'church_all' && last.notification.title === TITLE && last.notification.body === BODY, JSON.stringify(last));
   check('Android details are right', last.android.notification.channel_id === 'church_announcements_channel');
   check('the form is empty again', (await page.getByLabel('Title').inputValue()) === '');
   await shot('sent');

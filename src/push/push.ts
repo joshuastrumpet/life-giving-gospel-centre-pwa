@@ -10,6 +10,8 @@ const WEEK = 7 * 24 * 3600 * 1000;
 interface Saved {
   phone: string;
   at: number;
+  /** Joined after notifications opened for everyone; phones from testing join again. */
+  everyone?: boolean;
 }
 
 function saved(): Saved | null {
@@ -60,7 +62,7 @@ async function connect() {
     }),
   ).finally(() => stop());
   await askHelper('/join', { phone });
-  localStorage.setItem(KEY, JSON.stringify({ phone, at: Date.now() } satisfies Saved));
+  localStorage.setItem(KEY, JSON.stringify({ phone, at: Date.now(), everyone: FOR_EVERYONE } satisfies Saved));
 }
 
 /** Call it directly from a tap: iPhones only ask for permission then. */
@@ -81,5 +83,18 @@ export async function turnOff(): Promise<PushState> {
 
 /** A phone's address can change, so it is renewed once a week. */
 export function keepConnected() {
-  if (pushOffered() && pushState() === 'on' && Date.now() - saved()!.at > WEEK) connect().catch(console.warn);
+  if (!pushOffered() || pushState() !== 'on') return;
+  const { at, everyone } = saved()!;
+  if (Date.now() - at > WEEK || (FOR_EVERYONE && !everyone)) connect().catch(console.warn);
 }
+
+const ASKED = 'lggc.push.asked';
+/** The installed app asks once by itself. Afterwards it is in More. */
+export function shouldAsk() {
+  try {
+    return isInstalled() && pushOffered() && pushState() === 'off' && localStorage.getItem(ASKED) === null;
+  } catch {
+    return false;
+  }
+}
+export const wasAsked = () => localStorage.setItem(ASKED, '1');

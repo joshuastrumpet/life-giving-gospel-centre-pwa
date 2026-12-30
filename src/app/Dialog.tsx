@@ -21,6 +21,7 @@ export function Dialog({ label, onClosed, wide, title, children, actions, closeL
 
   useLayoutEffect(() => {
     ref.current!.showModal();
+    ref.current!.focus(); // Not its first button, which would get an outline.
     close.current = pushDialog(onClosed);
   }, []);
   const onClose = () => close.current();
@@ -29,6 +30,7 @@ export function Dialog({ label, onClosed, wide, title, children, actions, closeL
     <dialog
       ref={ref}
       class={wide ? 'dialog dialog--wide' : 'dialog'}
+      tabIndex={-1}
       aria-label={label}
       onCancel={(e) => {
         e.preventDefault();

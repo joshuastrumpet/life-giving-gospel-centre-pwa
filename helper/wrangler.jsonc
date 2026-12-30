@@ -12,8 +12,8 @@
     "PROJECT": "life-giving-gospel-centre",
     // Public: identifies the Firebase project. It cannot send messages.
     "WEB_KEY": "AIzaSyDi9h5UCYFCcv7wnuJvweiUJHcrR9n_Qb8",
-    // Test group. Change to church_all only when the owner says so: it reaches every Android user.
-    "TOPIC": "church_test",
+    // Reaches every Android and web app user. The test group is church_test.
+    "TOPIC": "church_all",
     "FCM_URL": "https://fcm.googleapis.com",
     "LOGIN_URL": "https://identitytoolkit.googleapis.com"
   }

@@ -43,6 +43,7 @@ Vite (build), Preact + TypeScript (screens), Vitest (tests), GitHub Actions (dai
 - **The bell** (`src/push/messages.ts`, `src/screens/messages/`): the helper keeps the last 50 messages sent to everyone (not tests), one list per `TOPIC`. Anyone can read the list; removing one needs the admin login. "Clear all" only hides messages on that phone.
 - **Setting up a phone** also needs `SETUP_CODE`. Only one phone can send; a new one replaces it.
 - **Secrets** (Cloudflare only): `GOOGLE_KEY`, `ADMIN_UID`, `SETUP_CODE`.
-- **`TOPIC` is `church_test`.** Change it to `church_all` only when the owner says so: that reaches every Android user.
-- **Testing:** while `FOR_EVERYONE` in `src/push/config.ts` is false, only phones that opened the admin screen see Notifications. Change it together with `TOPIC`.
+- **`TOPIC` is `church_all`** since 30 December 2026, approved by the owner: "Send to everyone" reaches every Android and web app user. Never use it for tests; use "Send a test to my phone".
+- **`FOR_EVERYONE`** in `src/push/config.ts` shows the bell and Notifications to all. Change it together with `TOPIC` (`false` and `church_test` for testing).
+- **Asking:** the installed app asks once, soon after it first opens. Phones may only be asked after a tap, so our own pop-up comes first.
 - **Test:** `cd helper && npm test` runs the app and helper with a pretend Google. Nothing is sent to real phones.

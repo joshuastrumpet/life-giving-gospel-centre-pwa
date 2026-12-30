@@ -23,7 +23,8 @@ const TEXT: Record<PushState, { en: string; ta: string }> = {
   },
 };
 
-export function NotificationsDialog({ onClosed }: { onClosed: () => void }) {
+/** `first`: the app asks by itself, right after it was installed. */
+export function NotificationsDialog({ onClosed, first }: { onClosed: () => void; first?: boolean }) {
   const [state, setState] = useState(pushState);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -39,7 +40,12 @@ export function NotificationsDialog({ onClosed }: { onClosed: () => void }) {
     setBusy(false);
   };
   return (
-    <Dialog label="Notifications" onClosed={onClosed} title={<PopupTitle icon="bell" title="Notifications" text="Church announcements" />}>
+    <Dialog
+      label="Notifications"
+      onClosed={onClosed}
+      closeLabel={first && state === 'off' ? 'Not now' : 'Close'}
+      title={<PopupTitle icon="bell" title={first ? 'Get church messages' : 'Notifications'} text="Church announcements" />}
+    >
       <div class="notifications">
         <p class="body-medium">{TEXT[state].en}</p>
         <p class="body-small" lang="ta">

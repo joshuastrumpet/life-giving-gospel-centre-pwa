@@ -199,6 +199,7 @@ button {
 }
 
 .dialog {
+  outline: none;
   width: calc(100% - 40px);
   max-width: 440px;
   max-height: calc(100% - 58px - env(safe-area-inset-top) - env(safe-area-inset-bottom));

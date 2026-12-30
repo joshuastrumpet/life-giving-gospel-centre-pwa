@@ -1,7 +1,7 @@
 import { lazy, Suspense } from 'preact/compat';
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { useMessages, watchMessages } from '../push/messages';
-import { pushOffered } from '../push/push';
+import { pushOffered, shouldAsk, wasAsked } from '../push/push';
 import { InstallBanner } from '../pwa/InstallGuide';
 import { UpdateBanner, useUpdateReady } from '../pwa/UpdateBanner';
 import { Apps } from '../screens/apps/Apps';
@@ -11,6 +11,7 @@ import { ArticleReader } from '../screens/media/ArticleReader';
 import { Media, type MediaTab } from '../screens/media/Media';
 import { VideoPlayer } from '../screens/media/VideoPlayer';
 import { Messages } from '../screens/messages/Messages';
+import { NotificationsDialog } from '../screens/more/NotificationsDialog';
 import { More } from '../screens/more/More';
 import { BibleEditions } from '../screens/resources/BibleEditions';
 import { BibleReader } from '../screens/resources/BibleReader';
@@ -52,6 +53,13 @@ export function App() {
     if (!history.state?.dialog) open('messages', 'all'); // A pop-up would stay on top of it.
   }, [open]);
   useEffect(() => watchMessages(openMessages), [openMessages]);
+
+  const [asking, setAsking] = useState(false);
+  useEffect(() => {
+    // A moment later, so that people first see the app.
+    const timer = setTimeout(() => !history.state?.dialog && !history.state?.overlay && shouldAsk() && setAsking(true), 1500);
+    return () => clearTimeout(timer);
+  }, []);
 
   const screen = (t: Tab) => {
     switch (t) {
@@ -118,6 +126,15 @@ export function App() {
           ))}
         </nav>
       </div>
+      {asking && (
+        <NotificationsDialog
+          first
+          onClosed={() => {
+            wasAsked();
+            setAsking(false);
+          }}
+        />
+      )}
       {overlay?.kind === 'video' && <VideoPlayer key={overlay.id} id={overlay.id} onClose={close} />}
       {overlay?.kind === 'app' && <MinistryApp key={overlay.id} id={overlay.id} onClose={close} />}
       {overlay?.kind === 'bibles' && <BibleEditions language={overlay.id} onClose={close} onOpen={(id) => open('bible', id)} />}
