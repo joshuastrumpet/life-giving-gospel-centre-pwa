@@ -76,6 +76,18 @@ try {
     PushManager.prototype.subscribe = async () => (window.__sub = sub);
     PushManager.prototype.getSubscription = async () => window.__sub ?? null;
   });
+  // As strict as an iPhone: Face ID only directly inside a tap, not after waiting for the internet.
+  await ctx.addInitScript(() => {
+    let inTap = false;
+    addEventListener('click', () => (inTap = true), true);
+    addEventListener('click', () => (inTap = false));
+    addEventListener('submit', () => (inTap = true), true);
+    addEventListener('submit', () => (inTap = false));
+    for (const name of ['get', 'create']) {
+      const real = navigator.credentials[name].bind(navigator.credentials);
+      navigator.credentials[name] = (o) => (inTap ? real(o) : Promise.reject(new DOMException('Not in a tap', 'NotAllowedError')));
+    }
+  });
   const json = (body) => ({ status: 200, headers: cors, body: JSON.stringify(body) });
   const asked = [];
   let fid;
@@ -154,17 +166,24 @@ try {
 
   await cdp.send('WebAuthn.enable');
   const { authenticatorId } = await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
-  const setUp = async (code) => { await page.getByLabel('Setup code').fill(code); await tap('Set up Face ID or fingerprint'); };
+  const setUp = async (code) => { await page.getByLabel('Setup code').fill(code); await tap('Continue'); };
   await setUp('12345');
   check('wrong setup code is refused', await see('That setup code is not right.'));
   await setUp('blue river 4821');
+  await tap('Set up Face ID or fingerprint');
   check('fingerprint is set up', await page.getByLabel('Title').waitFor({ timeout: 8000 }).then(() => true, () => false), await page.innerText('.admin'));
 
   const TITLE = 'ஞாயிறு ஆராதனை', BODY = 'நாளை காலை 9:30 மணிக்கு ஆராதனை நடைபெறும்.\nAll are welcome!';
   await page.getByLabel('Title').fill(TITLE);
   await page.getByLabel('Message').fill(BODY);
   await shot('write');
-  await tap('Send a test to my phone');
+  for (let i = 0; i < 3; i++) {
+    await tap('Send a test to my phone');
+    await tap('Yes, send the test');
+    await see('Test sent to this phone.');
+  }
+  check('several tests in a row work', google.sent.length === 3, `${google.sent.length} sent: ${await page.innerText('.admin')}`);
+  google.sent.splice(1);
   check('test goes out', await see('Test sent to this phone.'));
   check('the test goes to this phone only', google.sent.length === 1 && google.sent[0].fid === phone && !google.sent[0].topic, JSON.stringify(google.sent));
 
@@ -177,12 +196,15 @@ try {
   check('a wrong finger sends nothing', google.sent.length === 1 && (await page.locator('.admin__error').isVisible()));
   await cdp.send('WebAuthn.setUserVerified', { authenticatorId, isUserVerified: true });
   google.refuse = 400;
+  if (await page.getByRole('button', { name: 'Try again' }).isVisible()) await tap('Try again');
   await tap('Yes, send to everyone');
   check('a refusal by Google is explained', await see('Nothing was sent. Please try again.'), await page.innerText('.admin'));
   google.refuse = 503;
+  await tap('Try again');
   await tap('Yes, send to everyone');
   check('an unclear result says so', await see('The message may have gone out'), await page.innerText('.admin'));
   google.refuse = 0;
+  await tap('Try again');
 
   // Copy the approval that the phone sends, to try it again.
   let approval;

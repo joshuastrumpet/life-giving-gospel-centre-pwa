@@ -164,15 +164,22 @@ function Login({ error: first, onDone }: { error: string; onDone: () => void }) 
 
 function Setup({ onDone }: { onDone: () => void }) {
   const [code, setCode] = useState('');
+  const [optionsJSON, setOptions] = useState<any>(null);
   const { busy, error, run } = useWork();
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
         run(async () => {
-          const optionsJSON = await ask<any>('/admin/setup/start', { code });
-          const response = await startRegistration({ optionsJSON });
-          await ask('/admin/setup/finish', { response });
+          // Two taps, because iPhones open Face ID only directly after a tap.
+          if (!optionsJSON) return setOptions(await ask<any>('/admin/setup/start', { code }));
+          try {
+            const response = await startRegistration({ optionsJSON });
+            await ask('/admin/setup/finish', { response });
+          } catch (e) {
+            setOptions(null);
+            throw e;
+          }
           onDone();
         });
       }}
@@ -182,13 +189,19 @@ function Setup({ onDone }: { onDone: () => void }) {
         You do this once. Afterwards, Face ID or your fingerprint is needed for every message. Only one phone can send, so this phone replaces an
         older one.
       </p>
-      <label class="label-large">
-        Setup code
-        <input type="password" autocomplete="off" required value={code} onInput={(e) => setCode(e.currentTarget.value)} />
-      </label>
+      {optionsJSON ? (
+        <p class="admin__done body-medium" role="status">
+          The code is right. One more tap.
+        </p>
+      ) : (
+        <label class="label-large">
+          Setup code
+          <input type="password" autocomplete="off" required value={code} onInput={(e) => setCode(e.currentTarget.value)} />
+        </label>
+      )}
       {error && <Problem>{error}</Problem>}
       <button type="submit" class="button button--filled label-large" disabled={busy}>
-        {busy ? 'Please wait…' : 'Set up Face ID or fingerprint'}
+        {busy ? 'Please wait…' : optionsJSON ? 'Set up Face ID or fingerprint' : 'Continue'}
       </button>
     </form>
   );
@@ -207,60 +220,41 @@ function savedDraft(): { title: string; body: string } {
 
 function Write({ onNewPhone }: { onNewPhone: () => void }) {
   const [draft, setDraft] = useState(savedDraft);
-  const [sure, setSure] = useState(false);
+  const [sending, setSending] = useState<{ everyone: boolean } | null>(null);
+  const [error, setError] = useState('');
   const [note, setNote] = useState('');
-  const { busy, error, run } = useWork();
   const title = draft.title.trim();
   const body = draft.body.trim();
-  const ready = title !== '' && body !== '' && !busy;
+  const ready = title !== '' && body !== '';
 
   const change = (part: Partial<typeof draft>) => {
     const next = { ...draft, ...part };
     setDraft(next);
     setNote('');
+    setError('');
     localStorage.setItem(DRAFT, JSON.stringify(next));
   };
 
-  const send = (test: boolean) =>
-    run(async () => {
-      setNote('');
-      const phone = test ? phoneId() : undefined;
-      if (test && !phone) throw new HelperError('phone-off');
-      const optionsJSON = await ask<any>('/admin/send/start', { title, body, phone });
-      const response = await startAuthentication({ optionsJSON });
-      try {
-        await ask('/admin/send/finish', { response });
-      } catch (e) {
-        // The answer got lost, so nobody knows whether it was sent.
-        throw e instanceof HelperError && (e.code === 'offline' || e.code === 'failed') ? new HelperError('unclear') : e;
-      }
-      setSure(false);
-      if (test) return setNote('Test sent to this phone.');
-      change({ title: '', body: '' });
-      setNote('Sent to everyone.');
-    });
-
-  if (sure) {
+  if (sending) {
+    const { everyone } = sending;
     return (
-      <div class="admin__sure">
-        <h2 class="title-medium">Send this to everyone?</h2>
-        <Preview title={title} body={body} />
-        <p class="body-medium">It goes to every Android phone and iPhone with notifications on. You cannot take it back.</p>
-        {error && <Problem>{error}</Problem>}
-        <button type="button" class="button button--filled label-large" disabled={busy} onClick={() => send(false)}>
-          {busy ? 'Please wait…' : 'Yes, send to everyone'}
-        </button>
-        <button type="button" class="button label-large" disabled={busy} onClick={() => setSure(false)}>
-          Go back
-        </button>
-      </div>
+      <Confirm
+        message={{ title, body }}
+        phone={everyone ? undefined : phoneId()}
+        onBack={() => setSending(null)}
+        onSent={() => {
+          setSending(null);
+          if (everyone) change({ title: '', body: '' });
+          setNote(everyone ? 'Sent to everyone.' : 'Test sent to this phone.');
+        }}
+      />
     );
   }
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        if (ready) setSure(true);
+        if (ready) setSending({ everyone: true });
       }}
     >
       {note && (
@@ -281,16 +275,76 @@ function Write({ onNewPhone }: { onNewPhone: () => void }) {
       </p>
       {(title || body) && <Preview title={title} body={body} />}
       {error && <Problem>{error}</Problem>}
-      <button type="button" class="button label-large" disabled={!ready} onClick={() => send(true)}>
-        {busy ? 'Please wait…' : 'Send a test to my phone'}
+      <button
+        type="button"
+        class="button label-large"
+        disabled={!ready}
+        onClick={() => (phoneId() ? setSending({ everyone: false }) : setError(MESSAGES['phone-off']))}
+      >
+        Send a test to my phone
       </button>
       <button type="submit" class="button button--filled label-large" disabled={!ready}>
         Send to everyone
       </button>
-      <button type="button" class="admin__link body-small" disabled={busy} onClick={onNewPhone}>
+      <button type="button" class="admin__link body-small" onClick={onNewPhone}>
         Changed your phone? Set up this one
       </button>
     </form>
+  );
+}
+
+/**
+ * iPhones open Face ID only directly after a tap, not after waiting for the internet.
+ * So the message goes to the helper first, and the button only appears ready afterwards.
+ */
+function Confirm(props: { message: { title: string; body: string }; phone?: string; onBack: () => void; onSent: () => void }) {
+  const { message, phone } = props;
+  const [prepared, setPrepared] = useState<{ optionsJSON: any; at: number } | null>(null);
+  const { busy, error, setError, run } = useWork();
+
+  const prepare = async () => {
+    setPrepared(null);
+    const optionsJSON = await ask<any>('/admin/send/start', { ...message, phone });
+    setPrepared({ optionsJSON, at: Date.now() });
+  };
+  useEffect(() => void run(prepare), []);
+
+  const send = () => {
+    if (!prepared) return run(prepare);
+    // The helper forgets the message after 5 minutes.
+    if (Date.now() - prepared.at > 270_000) {
+      return run(async () => {
+        await prepare();
+        setError('That took a while. Please tap the button once more.');
+      });
+    }
+    return run(async () => {
+      const response = await startAuthentication({ optionsJSON: prepared.optionsJSON });
+      setPrepared(null); // Each approval works once.
+      try {
+        await ask('/admin/send/finish', { response });
+      } catch (e) {
+        // The answer got lost, so nobody knows whether it was sent.
+        throw e instanceof HelperError && (e.code === 'offline' || e.code === 'failed') ? new HelperError('unclear') : e;
+      }
+      props.onSent();
+    });
+  };
+
+  const label = phone ? 'Yes, send the test' : 'Yes, send to everyone';
+  return (
+    <div class="admin__sure">
+      <h2 class="title-medium">{phone ? 'Send this test to your phone?' : 'Send this to everyone?'}</h2>
+      <Preview {...message} />
+      {!phone && <p class="body-medium">It goes to every Android phone and iPhone with notifications on. You cannot take it back.</p>}
+      {error && <Problem>{error}</Problem>}
+      <button type="button" class="button button--filled label-large" disabled={busy} onClick={send}>
+        {busy ? 'Please wait…' : prepared ? label : 'Try again'}
+      </button>
+      <button type="button" class="button label-large" disabled={busy} onClick={props.onBack}>
+        Go back
+      </button>
+    </div>
   );
 }
 
