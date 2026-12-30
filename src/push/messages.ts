@@ -13,6 +13,7 @@ export interface ChurchMessage {
 
 const LIST = 'lggc.messages';
 const SEEN = 'lggc.messages.seen';
+const CLEARED = 'lggc.messages.cleared';
 const CHANGED = 'lggc-messages';
 
 function read<T>(key: string, otherwise: T): T {
@@ -32,7 +33,11 @@ function write(key: string, value: unknown) {
 
 let list = read<ChurchMessage[]>(LIST, []);
 let seen = read<number>(SEEN, 0);
+/** Messages up to this time were cleared on this phone. */
+let cleared = read<number>(CLEARED, 0);
 const changed = () => dispatchEvent(new Event(CHANGED));
+
+const newest = () => Math.max(0, ...list.map((m) => m.at));
 
 export const hasUnread = (messages: ChurchMessage[], seenUntil: number) => messages.some((m) => m.at > seenUntil);
 
@@ -48,11 +53,25 @@ export async function refreshMessages() {
 
 export function markSeen() {
   if (!hasUnread(list, seen)) return;
-  seen = Math.max(...list.map((m) => m.at));
+  seen = newest();
   write(SEEN, seen);
   changed();
 }
 
+/** Only on this phone; everyone else keeps them. */
+export function clearMessages() {
+  cleared = newest();
+  write(CLEARED, cleared);
+  changed();
+}
+
+/** Takes the church's notifications off the phone's own list, once they are read here. */
+export async function tidyNotifications() {
+  const worker = await navigator.serviceWorker?.getRegistration();
+  for (const n of (await worker?.getNotifications?.()) ?? []) n.close();
+}
+
+/** `all` is what the church sent; `messages` leaves out what was cleared on this phone. */
 export function useMessages() {
   const [, redraw] = useState({});
   useEffect(() => {
@@ -60,7 +79,7 @@ export function useMessages() {
     addEventListener(CHANGED, update);
     return () => removeEventListener(CHANGED, update);
   }, []);
-  return { messages: list, unread: hasUnread(list, seen) };
+  return { all: list, messages: list.filter((m) => m.at > cleared), unread: hasUnread(list, Math.max(seen, cleared)) };
 }
 
 /** Looks for new messages when the app opens, comes back to the front, or a notification arrives. */

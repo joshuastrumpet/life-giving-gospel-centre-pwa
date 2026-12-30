@@ -4,6 +4,11 @@
   background: var(--bg);
   color: var(--on-bg);
 }
+.messages__clear {
+  margin-left: auto;
+  padding: 10px 12px;
+  color: var(--primary);
+}
 .messages__page {
   flex: 1;
   overflow-y: auto;

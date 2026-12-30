@@ -303,7 +303,7 @@ function Write({ onNewPhone, onSentList }: { onNewPhone: () => void; onSentList:
 
 /** What people see behind the bell. */
 function SentList({ onBack }: { onBack: () => void }) {
-  const { messages } = useMessages();
+  const { all: messages } = useMessages();
   const [asking, setAsking] = useState('');
   const [loaded, setLoaded] = useState(false);
   const { busy, error, run } = useWork();

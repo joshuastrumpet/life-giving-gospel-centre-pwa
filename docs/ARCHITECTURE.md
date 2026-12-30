@@ -40,7 +40,7 @@ Vite (build), Preact + TypeScript (screens), Vitest (tests), GitHub Actions (dai
 `helper/` is a small Cloudflare Worker (free plan). It is needed because sending requires a secret key, which must never be in the app.
 - **Receiving:** `src/push/` registers the phone with Firebase, and the helper adds it to the group in `TOPIC` (`helper/wrangler.jsonc`). `src/pwa/sw.js` shows the message. The Android app joins `church_all` by itself.
 - **Sending:** `src/screens/admin/`, opened by tapping the version in About 5 times. The taps only hide it. The helper requires the Firebase login of `ADMIN_UID` and a passkey (Face ID or fingerprint) for each message. It keeps the message until it is approved, and each approval works once.
-- **The bell** (`src/push/messages.ts`, `src/screens/messages/`): the helper keeps the last 50 messages sent to everyone (not tests), one list per `TOPIC`. Anyone can read the list; removing one needs the admin login.
+- **The bell** (`src/push/messages.ts`, `src/screens/messages/`): the helper keeps the last 50 messages sent to everyone (not tests), one list per `TOPIC`. Anyone can read the list; removing one needs the admin login. "Clear all" only hides messages on that phone.
 - **Setting up a phone** also needs `SETUP_CODE`. Only one phone can send; a new one replaces it.
 - **Secrets** (Cloudflare only): `GOOGLE_KEY`, `ADMIN_UID`, `SETUP_CODE`.
 - **`TOPIC` is `church_test`.** Change it to `church_all` only when the owner says so: that reaches every Android user.

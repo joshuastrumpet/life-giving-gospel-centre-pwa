@@ -10,7 +10,7 @@ interface Props {
   title: ComponentChildren;
   children: ComponentChildren | ((close: () => void) => ComponentChildren);
   /** Extra buttons left of the closing one. */
-  actions?: ComponentChildren;
+  actions?: ComponentChildren | ((close: () => void) => ComponentChildren);
   closeLabel?: string;
 }
 
@@ -40,7 +40,7 @@ export function Dialog({ label, onClosed, wide, title, children, actions, closeL
         <div class="dialog__title">{title}</div>
         <div class="dialog__body">{typeof children === 'function' ? children(onClose) : children}</div>
         <div class="dialog__actions">
-          {actions}
+          {typeof actions === 'function' ? actions(onClose) : actions}
           <button type="button" class="label-large" onClick={onClose}>
             {closeLabel}
           </button>
