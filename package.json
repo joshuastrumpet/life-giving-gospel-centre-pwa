@@ -1,0 +1,34 @@
+{
+  "name": "life-giving-gospel-centre-pwa",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "update-content": "node scripts/update-content.mjs",
+    "update-esv": "node scripts/update-esv.mjs"
+  },
+  "dependencies": {
+    "@fontsource/crimson-text": "^6.0.1",
+    "@fontsource/mukta-malar": "^6.0.0",
+    "@fontsource/noto-sans-tamil": "^6.0.0",
+    "@fontsource/noto-serif": "^6.0.1",
+    "@fontsource/poppins": "^6.0.0",
+    "@fontsource/roboto": "^6.0.1",
+    "preact": "^11.3.0"
+  },
+  "devDependencies": {
+    "@fontsource/tiro-tamil": "^6.0.1",
+    "@material-design-icons/svg": "^0.14.15",
+    "@preact/preset-vite": "^2.10.6",
+    "@types/node": "^26.6.12",
+    "playwright-core": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

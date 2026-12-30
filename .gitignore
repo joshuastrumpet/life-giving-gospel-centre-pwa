@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.env
+.env.*
+*.local
+google-services.json
+*service-account*.json
+# Phone screenshots: local reference only, the repo is public
+reference/
+# ESV text: Crossway limits how many verses may be stored
+public/data/esv.json

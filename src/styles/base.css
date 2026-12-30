@@ -1,0 +1,266 @@
+:root {
+  --text-scale: 1;
+  --sans: 'Roboto', 'Noto Sans Tamil', sans-serif;
+  --serif: 'Noto Serif', 'Noto Sans Tamil', serif;
+}
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+}
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+body {
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--on-bg);
+  font-family: var(--sans);
+  -webkit-tap-highlight-color: transparent;
+  /* Tamil safety: never break inside a word */
+  word-break: keep-all;
+  overflow-wrap: normal;
+  hyphens: none;
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+button {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+/* Type scale from Android Type.kt; later screens add the styles they use */
+.headline-medium {
+  font: 700 calc(24px * var(--text-scale)) / calc(32px * var(--text-scale)) var(--serif);
+  letter-spacing: -0.25px;
+}
+.title-medium {
+  font: 700 calc(16px * var(--text-scale)) / calc(22px * var(--text-scale)) var(--sans);
+  letter-spacing: 0.15px;
+}
+/* Android does not scale titleSmall with the text-size setting */
+.title-small {
+  font: 500 14px / 20px var(--sans);
+  letter-spacing: 0.1px;
+}
+.body-medium {
+  font: 400 calc(14px * var(--text-scale)) / calc(20px * var(--text-scale)) var(--sans);
+  letter-spacing: 0.25px;
+}
+
+.body-small {
+  font: 400 calc(12px * var(--text-scale)) / calc(16px * var(--text-scale)) var(--sans);
+  letter-spacing: 0.4px;
+}
+.label-medium {
+  font: 500 calc(12px * var(--text-scale)) / calc(16px * var(--text-scale)) var(--sans);
+  letter-spacing: 0.5px;
+}
+.label-small {
+  font: 500 calc(11px * var(--text-scale)) / calc(14px * var(--text-scale)) var(--sans);
+  letter-spacing: 0.5px;
+}
+.serif {
+  font-family: var(--serif);
+}
+.strong {
+  font-weight: 700;
+}
+.faded {
+  color: color-mix(in srgb, var(--on-surface) 65%, transparent);
+}
+.clamp-2 {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.button {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 40px;
+  padding: 10px;
+  border-radius: 12px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.button svg {
+  width: 16px;
+  height: 16px;
+}
+.button--filled {
+  background: var(--primary);
+  color: var(--on-primary);
+  font-weight: 700;
+}
+.button--outlined {
+  border: 1px solid var(--outline);
+  color: var(--primary);
+  font-weight: 600;
+}
+:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.label-large {
+  font: 600 calc(14px * var(--text-scale)) / calc(20px * var(--text-scale)) var(--sans);
+  letter-spacing: 0.1px;
+}
+.clamp-1 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.clamp-3 {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.icon-button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+}
+.icon-button svg {
+  width: 24px;
+  height: 24px;
+}
+.go-top {
+  position: absolute;
+  right: 20px;
+  bottom: 20px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--primary);
+  box-shadow: var(--shadow-6);
+  color: var(--on-primary);
+  transition:
+    opacity 0.2s,
+    visibility 0.2s;
+}
+.go-top[hidden] {
+  display: grid;
+  opacity: 0;
+  visibility: hidden;
+}
+.go-top svg {
+  width: 24px;
+  height: 24px;
+}
+.overlay {
+  position: fixed;
+  z-index: 10;
+  inset: 0;
+  outline: none;
+}
+.toast {
+  position: fixed;
+  z-index: 30;
+  bottom: calc(100px + env(safe-area-inset-bottom));
+  left: 50%;
+  padding: 10px 18px;
+  border-radius: 20px;
+  background: #322f35;
+  color: #fff;
+  font-size: 14px;
+  transform: translateX(-50%);
+}
+.body-large {
+  font: 400 calc(16px * var(--text-scale)) / calc(24px * var(--text-scale)) var(--sans);
+  letter-spacing: 0.25px;
+}
+.title-large {
+  font: 700 calc(18px * var(--text-scale)) / calc(24px * var(--text-scale)) var(--sans);
+}
+
+.dialog {
+  width: calc(100% - 40px);
+  max-width: 440px;
+  max-height: calc(100% - 58px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 28px;
+  background: var(--dialog);
+  color: var(--on-surface);
+}
+.dialog--wide {
+  width: 94%;
+}
+.dialog[open] {
+  display: flex;
+}
+.dialog::backdrop {
+  background: rgb(0 0 0 / 0.6);
+}
+.dialog__box {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  padding: 23px 24px;
+}
+.dialog__title {
+  flex: none;
+  margin-bottom: 14px;
+}
+.dialog__body {
+  flex: 0 1 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
+}
+.dialog__actions {
+  display: flex;
+  flex: none;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 24px;
+}
+.dialog__actions button {
+  min-height: 40px;
+  padding: 0 12px;
+  color: var(--brand);
+}
+.loading-line {
+  position: absolute;
+  z-index: 1;
+  top: env(safe-area-inset-top);
+  right: 0;
+  left: 0;
+  overflow: hidden;
+  height: 3px;
+}
+.loading-line::after {
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  background: var(--primary);
+  animation: reader-loading 1.2s infinite;
+  content: '';
+}

@@ -1,0 +1,66 @@
+name: Publish
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '30 21 * * *' # 3:00 AM in India
+    - cron: '30 7 * * 0' # 1:00 PM in India on Sundays, after the morning services
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: publish
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+
+      # A refused request must not stop the app from being published.
+      - name: Get new videos and articles
+        continue-on-error: true
+        run: npm run update-content
+        env:
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+
+      # Without the key, the app shows the KJV.
+      - name: Get the ESV text of the coming daily verses
+        run: npm run update-esv
+        env:
+          ESV_API_KEY: ${{ secrets.ESV_API_KEY }}
+
+      - run: npm test
+      - run: npm run build
+
+      - name: Save the new content
+        run: |
+          git add public/data
+          if ! git diff --cached --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Add new videos and articles"
+            git pull --rebase
+            git push
+          fi
+
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+      - id: deploy
+        uses: actions/deploy-pages@v5

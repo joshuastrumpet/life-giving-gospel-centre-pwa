@@ -1,0 +1,192 @@
+.reader {
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--on-surface);
+  --muted: color-mix(in srgb, var(--on-surface) 60%, transparent);
+}
+.reader__bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  padding: env(safe-area-inset-top) 4px 0;
+}
+.reader__bar .title-small {
+  flex: 1;
+  font-weight: 600;
+}
+.reader__size {
+  color: var(--primary);
+}
+.reader__outside {
+  color: var(--muted);
+}
+.reader__line {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+  height: 1px;
+  background: color-mix(in srgb, var(--on-surface) 8%, transparent);
+}
+.reader__line--loading {
+  height: 2px;
+}
+.reader__line--loading::after {
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  background: var(--primary);
+  animation: reader-loading 1.2s infinite;
+  content: '';
+}
+@keyframes reader-loading {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+.reader__page {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
+  padding: 18px 18px calc(84px + env(safe-area-inset-bottom));
+}
+
+.reader__wrap {
+  --body: 'Crimson Text', 'Mukta Malar', serif;
+  --heading: 'Poppins', 'Noto Sans Tamil', sans-serif;
+  max-width: 68ch;
+  margin: 0 auto;
+  font-family: var(--body);
+  font-size: calc(17.5px * var(--reader-scale));
+  line-height: 1.72;
+}
+.reader__wrap--tamil {
+  --body: 'Mukta Malar', 'Noto Sans Tamil', sans-serif;
+  --heading: 'Noto Sans Tamil', 'Poppins', sans-serif;
+  font-size: calc(16px * var(--reader-scale));
+}
+.reader__wrap * {
+  max-width: 100%;
+}
+.reader__meta {
+  margin-bottom: 8px;
+  color: var(--primary);
+  font-family: 'Poppins', var(--heading);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+.reader__wrap > h1 {
+  margin-bottom: 10px;
+  font-family: var(--heading);
+  font-size: calc(21px * var(--reader-scale));
+  font-weight: 700;
+  line-height: 1.35;
+}
+.reader__byline {
+  margin-bottom: 18px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid rgb(128 128 128 / 0.18);
+  color: var(--muted);
+  font-family: 'Poppins', var(--heading);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+.reader__byline span {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+  opacity: 0.85;
+}
+.reader__body :is(h1, h2, h3, h4) {
+  margin: 18px 0 8px;
+  font-family: var(--heading);
+  font-size: calc(17px * var(--reader-scale));
+  font-weight: 700;
+  line-height: 1.4;
+}
+.reader__body :is(h1, h2) {
+  margin: 22px 0 10px;
+  font-size: calc(18.5px * var(--reader-scale));
+  line-height: 1.38;
+}
+.reader__body :is(b, strong) {
+  font-family: var(--heading);
+  font-weight: 700;
+}
+.reader__body :is(em, i) {
+  font-style: italic;
+}
+.reader__body :is(p, div) {
+  margin: 0 0 13px;
+}
+.reader__body :is(ul, ol) {
+  margin: 0 0 14px;
+  padding-left: 20px;
+}
+.reader__body ul {
+  list-style: disc;
+}
+.reader__body ol {
+  list-style: decimal;
+}
+.reader__body li {
+  margin-bottom: 6px;
+}
+.reader__body blockquote {
+  margin: 16px 0;
+  padding: 12px 14px;
+  border-left: 3.5px solid var(--primary);
+  border-radius: 0 10px 10px 0;
+  background: var(--surface);
+  font-style: italic;
+}
+.reader__body img {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 14px 0;
+  border-radius: 12px;
+}
+.reader__body a {
+  color: var(--primary);
+  text-decoration: underline;
+  word-break: break-word;
+}
+.reader__body hr {
+  margin: 18px 0;
+  border: 0;
+  border-top: 1px solid rgb(128 128 128 / 0.3);
+}
+.reader__body table {
+  display: block;
+  overflow-x: auto;
+  margin-bottom: 14px;
+  border-collapse: collapse;
+}
+.reader__body :is(td, th) {
+  min-width: 110px;
+  padding: 6px 8px;
+  border: 1px solid rgb(128 128 128 / 0.3);
+  vertical-align: top;
+}
+.author-nowrap {
+  display: inline-block;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.reader__body .reader__offline {
+  padding-top: 12px;
+  border-top: 1px solid rgb(128 128 128 / 0.18);
+  color: var(--muted);
+  font-size: 13.5px;
+}
+.reader .go-top {
+  right: 16px;
+  bottom: calc(18px + env(safe-area-inset-bottom));
+}

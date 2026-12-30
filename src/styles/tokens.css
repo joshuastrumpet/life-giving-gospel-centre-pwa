@@ -1,0 +1,62 @@
+/* Colours from Android Theme.kt */
+:root {
+  color-scheme: light;
+  --primary: #6d28d9;
+  --on-primary: #fff;
+  --primary-container: #f3e8ff;
+  --on-primary-container: #6d28d9;
+  --secondary-container: #fef3c7;
+  --on-secondary-container: #19181b;
+  --secondary: #19181b;
+  --brand: #7b39b2;
+  --dialog: #ece6f0;
+  --menu: #f3edf7;
+  --accent: #d97706;
+  --bg: #fbf9f5;
+  --on-bg: #19181b;
+  --surface: #fff;
+  --on-surface: #19181b;
+  --surface-variant: #fbf9f5;
+  --on-surface-variant: #6b6a74;
+  --divider: #f0ece4;
+  --outline: #79747e;
+  --shadow-2: 0 1px 3px rgb(0 0 0 / 0.2);
+  --shadow-3: 0 2px 4px rgb(0 0 0 / 0.2);
+  --shadow-4: 0 2px 6px rgb(0 0 0 / 0.22);
+  --shadow-6: 0 3px 9px rgb(0 0 0 / 0.24);
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --primary: #a78bfa;
+  --on-primary: #101116;
+  --primary-container: #2e2048;
+  --on-primary-container: #ddd6fe;
+  --secondary-container: #27272a;
+  --on-secondary-container: #f4f4f5;
+  --secondary: #e4e4e7;
+  --brand: #a866de;
+  --dialog: #2b2930;
+  --menu: #211f26;
+  --bg: #101116;
+  --on-bg: #f4f4f6;
+  --surface: #191a23;
+  --on-surface: #f4f4f6;
+  --surface-variant: #22232f;
+  --on-surface-variant: #a1a1aa;
+  --divider: #2d2e3c;
+  --outline: #938f99;
+}
+:root[data-theme='sepia'] {
+  --primary-container: #e8dac2;
+  --secondary: #5a4d3b;
+  --secondary-container: #e5d7be;
+  --on-secondary-container: #382e1e;
+  --on-primary-container: #382e1e;
+  --bg: #f4ecd8;
+  --on-bg: #382e1e;
+  --surface: #faf4e8;
+  --on-surface: #382e1e;
+  --surface-variant: #e8dfc8;
+  --on-surface-variant: #6e5d46;
+  --divider: #dfd3b9;
+}

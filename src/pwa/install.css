@@ -1,0 +1,73 @@
+.install__title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.install__title img {
+  border-radius: 11px;
+}
+.install__title p,
+.install__steps .body-small {
+  color: var(--on-surface-variant);
+}
+.install__button {
+  width: 100%;
+}
+.install__steps {
+  display: grid;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.install__steps li {
+  display: flex;
+  gap: 12px;
+}
+.install__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
+  color: var(--primary);
+}
+.install__icon svg {
+  width: 22px;
+  height: 22px;
+}
+.install-banner {
+  display: flex;
+  flex: none;
+  align-items: center;
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+}
+.install-banner__open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 8px 0 8px 16px;
+  text-align: left;
+}
+.install-banner__open span > span {
+  display: block;
+}
+.install-banner svg {
+  flex: none;
+  width: 22px;
+  height: 22px;
+}
+.offline-bar {
+  flex: none;
+  padding: 5px 16px;
+  background: #fef3c7;
+  color: #78350f;
+  font-size: 12px;
+  font-weight: 500;
+  text-align: center;
+}
